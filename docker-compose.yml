@@ -1,0 +1,23 @@
+services:
+  openbot:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: openbot-team
+    hostname: openbot-docker
+    restart: unless-stopped
+    init: true
+    shm_size: "2gb"
+    ports:
+      - "6080:6080"
+    environment:
+      OPENBOT_SCREEN_SIZE: "${OPENBOT_SCREEN_SIZE:-1600x900x24}"
+      TZ: "${TZ:-America/Sao_Paulo}"
+    volumes:
+      - openbot_data:/home/openbot
+      - openbot_run:/run/openbot
+      - ./workspace:/workspace
+
+volumes:
+  openbot_data:
+  openbot_run:
