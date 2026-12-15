@@ -1,0 +1,17 @@
+{
+  "name": "openbot-docker",
+  "version": "1.0.0",
+  "private": true,
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "scripts": {
+    "build:docker": "docker compose up -d --build",
+    "up:docker": "docker compose up -d",
+    "down:docker": "docker compose down",
+    "logs:docker": "docker compose logs -f openbot",
+    "gh:status": "docker exec -it openbot-team gh auth status"
+  },
+  "devDependencies": {
+    "ai-squeeze": "1.0.1"
+  }
+}

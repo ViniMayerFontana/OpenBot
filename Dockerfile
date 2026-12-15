@@ -2,17 +2,23 @@
 FROM ubuntu:24.04
 
 ENV DEBIAN_FRONTEND=noninteractive \
-    LANG=C.UTF-8 \
-    LC_ALL=C.UTF-8 \
+    LANG=pt_BR.UTF-8 \
+    LC_ALL=pt_BR.UTF-8 \
+    LANGUAGE=pt_BR:pt:en \
     DISPLAY=:99 \
-    NOVNC_PORT=6080
+    NOVNC_PORT=6080 \
+    BROWSER=/usr/local/bin/chrome-nosandbox
 
-# 1. Dependências do Electron, Xvfb, D-Bus, gerenciador de janelas leve e acesso web (x11vnc + noVNC)
+# 1. Dependências do Electron, Xvfb, D-Bus, VNC, UTF-8/Clipboard, Git e GitHub CLI
 RUN apt-get -o Acquire::Retries=5 update \
     && apt-get -o Acquire::Retries=5 install -y --no-install-recommends --fix-missing \
     ca-certificates \
     curl \
+    git \
     jq \
+    locales \
+    autocutsel \
+    xclip \
     xvfb \
     x11vnc \
     novnc \
@@ -36,7 +42,32 @@ RUN apt-get -o Acquire::Retries=5 update \
     libxshmfence1 \
     fonts-liberation \
     xdg-utils \
+    && sed -i '/pt_BR.UTF-8/s/^# //g' /etc/locale.gen \
+    && sed -i '/en_US.UTF-8/s/^# //g' /etc/locale.gen \
+    && locale-gen \
+    && mkdir -p -m 755 /etc/apt/keyrings \
+    && curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg | tee /etc/apt/keyrings/githubcli-archive-keyring.gpg > /dev/null \
+    && chmod go+r /etc/apt/keyrings/githubcli-archive-keyring.gpg \
+    && echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" | tee /etc/apt/sources.list.d/github-cli.list > /dev/null \
+    && apt-get -o Acquire::Retries=5 update \
+    && apt-get -o Acquire::Retries=5 install -y --no-install-recommends gh \
     && rm -rf /var/lib/apt/lists/*
+
+# 1.1 Instala Google Chrome e configura wrappers para x-www-browser e xdg-open
+RUN ARCH="$(dpkg --print-architecture)" \
+    && if [ "$ARCH" = "amd64" ]; then \
+         curl -fsSL https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb -o /tmp/chrome.deb \
+         && apt-get -o Acquire::Retries=5 update \
+         && apt-get -o Acquire::Retries=5 install -y --no-install-recommends /tmp/chrome.deb \
+         && rm -f /tmp/chrome.deb \
+         && rm -rf /var/lib/apt/lists/* \
+         && printf '#!/bin/sh\nexec google-chrome --no-sandbox --disable-dev-shm-usage --user-data-dir=/tmp/chrome-profile "$@" >/tmp/chrome.log 2>&1 &\n' > /usr/local/bin/chrome-nosandbox \
+         && chmod +x /usr/local/bin/chrome-nosandbox \
+         && cp /usr/local/bin/chrome-nosandbox /usr/local/bin/xdg-open \
+         && chmod +x /usr/local/bin/xdg-open \
+         && update-alternatives --install /usr/bin/x-www-browser x-www-browser /usr/local/bin/chrome-nosandbox 200 \
+         && update-alternatives --set x-www-browser /usr/local/bin/chrome-nosandbox; \
+       fi
 
 # 2. Usuário não-root e diretórios de runtime
 RUN groupadd --system openbot \
@@ -67,8 +98,36 @@ RUN ARCH="$(dpkg --print-architecture)" \
 COPY --chown=openbot:openbot entrypoint.sh /usr/local/bin/entrypoint.sh
 RUN sed -i 's/\r$//' /usr/local/bin/entrypoint.sh \
     && chmod +x /usr/local/bin/entrypoint.sh
+
 # 5. Redireciona a raiz http://localhost:6080 direto para o cliente noVNC conectado
+# e adiciona sincronização automática de clipboard via clique/Ctrl+V
 RUN printf '<!doctype html><meta http-equiv="refresh" content="0; url=/vnc.html?autoconnect=true&resize=scale">' > /usr/share/novnc/index.html
+
+RUN cat <<'EOF' > /usr/share/novnc/clipboard-sync.js
+(function () {
+  async function syncClipboardToVNC() {
+    if (!navigator.clipboard || !navigator.clipboard.readText) return;
+    try {
+      const text = await navigator.clipboard.readText();
+      const el = document.getElementById("noVNC_clipboard_text");
+      if (el && typeof text === "string" && text.length > 0 && el.value !== text) {
+        el.value = text;
+        el.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+    } catch (_) {}
+  }
+
+  window.addEventListener("pointerdown", () => { syncClipboardToVNC(); }, true);
+
+  window.addEventListener("keydown", async (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "v") {
+      await syncClipboardToVNC();
+    }
+  }, true);
+})();
+EOF
+
+RUN sed -i 's|</body>|<script src="clipboard-sync.js"></script></body>|' /usr/share/novnc/vnc.html
 
 USER openbot
 WORKDIR /workspace
