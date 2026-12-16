@@ -5,10 +5,12 @@
   "license": "GPL-3.0-or-later",
   "type": "module",
   "scripts": {
-    "build:docker": "docker compose up -d --build",
-    "up:docker": "docker compose up -d",
-    "down:docker": "docker compose down",
+    "build:docker": "squeeze --threshold 20 \"docker compose up -d --build 2>&1\"",
+    "build:docker:raw": "docker compose up -d --build",
+    "up:docker": "squeeze \"docker compose up -d 2>&1\"",
+    "down:docker": "squeeze \"docker compose down 2>&1\"",
     "logs:docker": "docker compose logs -f openbot",
+    "logs:docker:tail": "squeeze --threshold 30 \"docker compose logs --tail=100 openbot 2>&1\"",
     "gh:status": "docker exec -it openbot-team gh auth status"
   },
   "devDependencies": {
