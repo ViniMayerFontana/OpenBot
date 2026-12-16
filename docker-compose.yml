@@ -19,10 +19,9 @@ services:
       GIT_CONFIG_KEY_0: "url.https://${GITHUB_TOKEN}@github.com/.insteadOf"
       GIT_CONFIG_VALUE_0: "https://github.com/"
     volumes:
-      - openbot_data:/home/openbot
+      - ./openbot-data:/home/openbot
       - openbot_run:/run/openbot
       - ./workspace:/workspace
 
 volumes:
-  openbot_data:
   openbot_run:
