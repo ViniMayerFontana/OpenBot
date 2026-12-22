@@ -90,7 +90,19 @@ A interface Web fica em **http://127.0.0.1:8384**.
 syncthing
 ```
 
-(Dica: configure o Syncthing para iniciar com o Windows — no Windows 10/11, Configurações → Aplicativos → Inicialização, ou use um atalho na pasta `shell:startup`.)
+### 2.2.1 Iniciar com o Windows automaticamente (recomendado)
+
+Crie uma tarefa agendada que inicia o Syncthing oculto no logon (sem janela piscando), com reinício automático em caso de queda — ajuste `$exe` se o seu caminho de instalação for diferente:
+
+```powershell
+$exe = "C:\Users\<user>\AppData\Local\Microsoft\WinGet\Packages\Syncthing.Syncthing_Microsoft.Winget.Source_8wekyb3d8bbwe\syncthing-windows-amd64-v2.2.0\syncthing.exe"
+$action    = New-ScheduledTaskAction -Execute $exe -Argument "--no-browser"
+$trigger   = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
+$settings  = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1)
+Register-ScheduledTask -TaskName "Syncthing Autostart" -Action $action -Trigger $trigger -Settings $settings -Description "Inicia o Syncthing oculto no logon (OpenBot sync)" -Force
+```
+
+Para verificar: `Get-ScheduledTask -TaskName "Syncthing Autostart"` (estado `Ready`) e http://127.0.0.1:8384 respondendo. **Alternativa mais simples** (sem PowerShell admin): crie um atalho para `syncthing.exe --no-browser` na pasta de inicialização — tecle Win+R, digite `shell:startup`, Enter, e cole o atalho lá.
 
 ### 2.3 Pareamento
 
