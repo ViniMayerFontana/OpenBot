@@ -90,19 +90,22 @@ A interface Web fica em **http://127.0.0.1:8384**.
 syncthing
 ```
 
-### 2.2.1 Iniciar com o Windows automaticamente (recomendado)
+### 2.2.1 Iniciar com o Windows automaticamente, 100% oculto (recomendado)
 
-Crie uma tarefa agendada que inicia o Syncthing oculto no logon (sem janela piscando), com reinício automático em caso de queda — ajuste `$exe` se o seu caminho de instalação for diferente:
+Crie uma tarefa agendada em **modo S4U** ("executar esteja o usuário logado ou não") — é isso que garante **nenhuma janela** no login. **Rode o PowerShell abaixo como Administrador** (o `LogonType S4U` exige elevação). Ajuste `$exe` e o nome do usuário se necessário:
 
 ```powershell
 $exe = "C:\Users\<user>\AppData\Local\Microsoft\WinGet\Packages\Syncthing.Syncthing_Microsoft.Winget.Source_8wekyb3d8bbwe\syncthing-windows-amd64-v2.2.0\syncthing.exe"
 $action    = New-ScheduledTaskAction -Execute $exe -Argument "--no-browser"
-$trigger   = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
+$trigger   = New-ScheduledTaskTrigger -AtLogOn -User "<user>"
 $settings  = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1)
-Register-ScheduledTask -TaskName "Syncthing Autostart" -Action $action -Trigger $trigger -Settings $settings -Description "Inicia o Syncthing oculto no logon (OpenBot sync)" -Force
+$principal = New-ScheduledTaskPrincipal -UserId "<user>" -LogonType S4U
+Register-ScheduledTask -TaskName "Syncthing Autostart" -Action $action -Trigger $trigger -Settings $settings -Principal $principal -Description "Inicia o Syncthing oculto no logon (OpenBot sync)" -Force
 ```
 
-Para verificar: `Get-ScheduledTask -TaskName "Syncthing Autostart"` (estado `Ready`) e http://127.0.0.1:8384 respondendo. **Alternativa mais simples** (sem PowerShell admin): crie um atalho para `syncthing.exe --no-browser` na pasta de inicialização — tecle Win+R, digite `shell:startup`, Enter, e cole o atalho lá.
+> ⚠️ **Importante**: se a tarefa for criada sem o `-Principal ... -LogonType S4U` (modo interativo padrão), uma **janela de console preta** aparece a cada login — esse foi o problema original na Máquina 1. Com `S4U`, o Syncthing roda em sessão oculta: sem janela, e a interface continua acessível em http://127.0.0.1:8384.
+
+Para verificar: `Get-ScheduledTask -TaskName "Syncthing Autostart"` (estado `Ready`) e http://127.0.0.1:8384 respondendo. **Alternativa sem admin** (janela oculta, porém menos robusta): atalho na pasta `shell:startup` com destino `powershell -WindowStyle Hidden -Command "Start-Process 'C:\...\syncthing.exe' -ArgumentList '--no-browser' -WindowStyle Hidden"`.
 
 ### 2.3 Pareamento
 
